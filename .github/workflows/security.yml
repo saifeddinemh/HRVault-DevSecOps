@@ -48,9 +48,10 @@ jobs:
         run: |
           set -a; source .env; set +a
           python tests/security.py
-          python dast/checks.py
+          BASE_URL=http://127.0.0.1:8080 python dast/checks.py
       - name: Cleanup
         if: always()
         run: docker compose down -v; rm -f .env
+
 
 

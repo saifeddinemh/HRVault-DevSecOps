@@ -1,4 +1,4 @@
-import os, logging, json, uuid, hmac
+﻿import os, logging, json, uuid, hmac
 from flask import Flask, request, session, abort, redirect, render_template_string, jsonify
 from werkzeug.security import generate_password_hash, check_password_hash
 import psycopg
@@ -12,7 +12,12 @@ def event(kind): app.logger.warning(json.dumps({'event':kind,'correlation_id':re
 @app.before_request
 def before():
  request.environ['correlation_id']=str(uuid.uuid4())
- if request.method=='POST' and not hmac.compare_digest(str(session.get('csrf','')),str(request.form.get('csrf','missing'))): abort(403)
+ if request.method=='POST':
+  expected=session.get('csrf')
+  supplied=request.form.get('csrf')
+  if not expected or not supplied or not hmac.compare_digest(expected,supplied):
+   event('csrf_denied')
+   abort(403)
 @app.after_request
 def after(r):
  r.headers['X-Request-ID']=request.environ['correlation_id']; r.headers['X-Content-Type-Options']='nosniff'; r.headers['Content-Security-Policy']="default-src 'self'; frame-ancestors 'none'; form-action 'self'"; r.headers['Cache-Control']='no-store'; return r
@@ -28,7 +33,7 @@ def health(): return {'status':'ok'}
 @app.get('/login')
 def login_page():
  session['csrf']=uuid.uuid4().hex
- return render_template_string('<h1>HRVault — Connexion</h1><form method="post"><input type="hidden" name="csrf" value="{{c}}"><input name="username" required><input name="password" type="password" required><button>Connexion</button></form>',c=session['csrf'])
+ return render_template_string('<h1>HRVault â€” Connexion</h1><form method="post"><input type="hidden" name="csrf" value="{{c}}"><input name="username" required><input name="password" type="password" required><button>Connexion</button></form>',c=session['csrf'])
 @app.post('/login')
 def login():
  with db() as c: u=c.execute('SELECT * FROM employees WHERE username=%s',(request.form.get('username',''),)).fetchone()
@@ -42,7 +47,7 @@ def privileged():
 @app.get('/')
 def home():
  if not session.get('uid'): return redirect('/login')
- return render_template_string('<h1>HRVault</h1><p>Role: {{r}}</p><a href="/employees/{{uid}}">Mon dossier</a> | <a href="/leaves">Congés</a>{% if r in ["hr","admin"] %} | <a href="/employees">Employés</a>{% endif %}<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{c}}"><button>Déconnexion</button></form>',r=session['role'],uid=session['uid'],c=session['csrf'])
+ return render_template_string('<h1>HRVault</h1><p>Role: {{r}}</p><a href="/employees/{{uid}}">Mon dossier</a> | <a href="/leaves">CongÃ©s</a>{% if r in ["hr","admin"] %} | <a href="/employees">EmployÃ©s</a>{% endif %}<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{c}}"><button>DÃ©connexion</button></form>',r=session['role'],uid=session['uid'],c=session['csrf'])
 @app.post('/logout')
 def logout(): session.clear(); return redirect('/login')
 @app.get('/employees/<int:uid>')
@@ -66,7 +71,7 @@ def leaves():
    if not 1<=len(reason)<=500: abort(400)
    c.execute('INSERT INTO leaves(employee_id,reason) VALUES (%s,%s)',(session['uid'],reason)); return redirect('/leaves')
   rows=c.execute('SELECT * FROM leaves WHERE employee_id=%s OR %s IN (\'hr\',\'admin\')',(session['uid'],session['role'])).fetchall()
- return render_template_string('<h1>Congés</h1><form method="post"><input type="hidden" name="csrf" value="{{c}}"><textarea name="reason" maxlength="500" required></textarea><button>Envoyer</button></form>{% for l in rows %}<p>{{l.id}} — {{l.reason}} — {{l.status}}</p>{% if role in ["hr","admin"] %}<form method="post" action="/leaves/{{l.id}}/approve"><input type="hidden" name="csrf" value="{{c}}"><button>Approuver</button></form>{% endif %}{% endfor %}',rows=rows,c=session['csrf'],role=session['role'])
+ return render_template_string('<h1>CongÃ©s</h1><form method="post"><input type="hidden" name="csrf" value="{{c}}"><textarea name="reason" maxlength="500" required></textarea><button>Envoyer</button></form>{% for l in rows %}<p>{{l.id}} â€” {{l.reason}} â€” {{l.status}}</p>{% if role in ["hr","admin"] %}<form method="post" action="/leaves/{{l.id}}/approve"><input type="hidden" name="csrf" value="{{c}}"><button>Approuver</button></form>{% endif %}{% endfor %}',rows=rows,c=session['csrf'],role=session['role'])
 @app.post('/leaves/<int:lid>/approve')
 def approve(lid):
  privileged()
@@ -77,3 +82,4 @@ def admin():
  authenticated()
  if session['role']!='admin': event('access_denied'); abort(403)
  with db() as c: return jsonify(c.execute('SELECT id,username,role FROM employees').fetchall())
+

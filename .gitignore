@@ -25,3 +25,6 @@ bin-release/
 # should NOT be excluded as they contain compiler settings and other important
 # information for Eclipse / Flash Builder.
 >>>>>>> f40278450fd9e94f1b8753b677f0d2a1f70ee20f
+
+monitoring/alerts.jsonl
+evidence/

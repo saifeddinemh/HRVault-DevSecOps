@@ -16,7 +16,7 @@ jobs:
         run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks git /repo --redact --exit-code 1
       - name: SCA and IaC
         if: always()
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -28,7 +28,7 @@ jobs:
         run: docker build -t hrvault:ci .
       - name: Image scan
         if: always()
-        uses: aquasecurity/trivy-action@0.30.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: hrvault:ci
           severity: HIGH,CRITICAL
@@ -51,3 +51,4 @@ jobs:
       - name: Cleanup
         if: always()
         run: docker compose down -v; rm -f .env
+

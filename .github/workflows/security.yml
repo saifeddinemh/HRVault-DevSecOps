@@ -1,0 +1,53 @@
+name: Security gate
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: SAST
+        run: docker run --rm -v "$PWD:/src" semgrep/semgrep semgrep scan --config p/default --severity ERROR --error /src
+      - name: Secrets (redacted)
+        if: always()
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks git /repo --redact --exit-code 1
+      - name: SCA and IaC
+        if: always()
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+      - name: Build
+        if: always()
+        run: docker build -t hrvault:ci .
+      - name: Image scan
+        if: always()
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          image-ref: hrvault:ci
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+  integration:
+    needs: gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start dedicated instance
+        run: |
+          umask 077
+          printf 'DB_PASSWORD=%s\nSESSION_KEY=%s\nDEMO_PASSWORD=%s\n' "$(openssl rand -hex 24)" "$(openssl rand -hex 32)" "$(openssl rand -hex 24)" > .env
+          docker compose up -d --build
+          for i in $(seq 1 60); do curl -fsS http://localhost:8080/health && exit 0; sleep 2; done; exit 1
+      - name: Authenticated regression
+        run: |
+          set -a; source .env; set +a
+          python tests/security.py
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v; rm -f .env

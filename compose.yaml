@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: hrvault
+      POSTGRES_DB: hrvault
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?required}
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U hrvault]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes: [dbdata:/var/lib/postgresql/data]
+  web:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://hrvault:${DB_PASSWORD}@db/hrvault
+      SESSION_KEY: ${SESSION_KEY:?required}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?required}
+      COOKIE_SECURE: '0'
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ['127.0.0.1:8080:8080']
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: [sh, -c, 'flask --app app init-db && exec gunicorn --bind 0.0.0.0:8080 --worker-tmp-dir /tmp app:app']
+volumes:
+  dbdata:

@@ -10,6 +10,7 @@ spec:
   securityContext:
     runAsNonRoot: true
     runAsUser: 10001
+    runAsGroup: 10001
     seccompProfile:
       type: RuntimeDefault
   containers:
@@ -19,6 +20,14 @@ spec:
     command: ["sleep", "3600"]
     securityContext:
       allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
       capabilities:
         drop: ["ALL"]
+    resources:
+      requests:
+        cpu: 50m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 128Mi
   restartPolicy: Never

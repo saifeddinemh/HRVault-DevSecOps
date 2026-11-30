@@ -25,7 +25,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
       - name: web
-        image: hrvault:local
+        image: hrvault-web:latest
         imagePullPolicy: Never
         command: [sh, -c, 'flask --app app init-db && exec gunicorn --bind 0.0.0.0:8080 app:app']
         envFrom:
@@ -87,3 +87,4 @@ metadata: {name: db, namespace: hrvault}
 spec:
   selector: {app: db}
   ports: [{port: 5432, targetPort: 5432}]
+

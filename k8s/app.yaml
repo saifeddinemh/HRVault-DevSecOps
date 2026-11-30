@@ -74,12 +74,19 @@ spec:
         ports: [{containerPort: 5432}]
         securityContext:
           allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
           capabilities: {drop: [ALL]}
         resources:
           requests: {cpu: 100m, memory: 128Mi}
           limits: {cpu: 500m, memory: 512Mi}
-        volumeMounts: [{name: data, mountPath: /data}]
-      volumes: [{name: data, emptyDir: {}}]
+        volumeMounts:
+        - {name: data, mountPath: /data}
+        - {name: db-tmp, mountPath: /tmp}
+        - {name: db-run, mountPath: /var/run/postgresql}
+      volumes:
+      - {name: data, emptyDir: {}}
+      - {name: db-tmp, emptyDir: {}}
+      - {name: db-run, emptyDir: {}}
 ---
 apiVersion: v1
 kind: Service
@@ -87,4 +94,5 @@ metadata: {name: db, namespace: hrvault}
 spec:
   selector: {app: db}
   ports: [{port: 5432, targetPort: 5432}]
+
 
